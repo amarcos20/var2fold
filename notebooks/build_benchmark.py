@@ -28,11 +28,12 @@ A tool that links variants to regulation and structure is only useful if those s
 | \\|splicing effect\\| | AlphaGenome | larger → pathogenic |
 | \\|expression effect\\| (RNA-seq gene LFC) | AlphaGenome | larger → pathogenic |
 | \\|accessibility effect\\| (DNase/ATAC) | AlphaGenome | larger → pathogenic |
+| AlphaMissense pathogenicity | Cheng et al. 2023, via Ensembl VEP | higher → pathogenic (**dedicated predictor, for comparison**) |
 | gnomAD allele frequency | Ensembl VEP | lower → pathogenic (**reference only**) |
 
 **Metric.** ROC AUC (0.5 = chance, 1 = perfect), with a 95% bootstrap CI and a Mann-Whitney p-value. AlphaGenome scores use a 1 Mb window in transverse colon tissue.
 
-> **Circularity.** ClinVar classifiers use population frequency (ACMG criteria BA1/BS1/PM2), so gnomAD's AUC is inflated by construction and is shown only as a ceiling. They may also use computational predictors (PP3/BP4), but neither AlphaFold pLDDT nor AlphaGenome is among the standard ones."""
+> **Circularity.** ClinVar classifiers use population frequency (ACMG criteria BA1/BS1/PM2), so gnomAD's AUC is inflated by construction and is shown only as a ceiling. They may also use computational predictors (PP3/BP4); neither AlphaFold pLDDT nor AlphaGenome is among the standard ones. AlphaMissense is not free of this either: it was trained with weak labels from population frequency, and its class cut-offs were calibrated on ClinVar, so its numbers here are probably optimistic."""
 
 SETUP = """import logging
 import os
@@ -44,15 +45,21 @@ import numpy as np
 import pandas as pd
 
 from var2fold.config import Settings
+from var2fold.mechanism import AM_THRESHOLD, SPLICING_THRESHOLD
 from var2fold.pipeline import GenomeToStructurePipeline, batch_table
 from var2fold.plots import style
 from var2fold.validation import (
     DEFAULT_FEATURES,
+    Feature,
     auc_by_group,
     evaluate_features,
+    held_out_thresholds,
+    matched_threshold,
     oriented,
+    paired_auc_difference,
     roc_auc,
     roc_points,
+    rule_performance,
     vcf_clinvar_labels,
 )
 
@@ -85,9 +92,11 @@ OVERALL = """summary = evaluate_features(table, DEFAULT_FEATURES, n_boot=2000, s
 summary"""
 
 ROC = """fig, ax = plt.subplots(figsize=(5.6, 5.2))
-colors = {"residue_plddt": "#2563eb", "splicing": "#dc2626", "rna_lfc": "#16a34a",
+colors = {"am_pathogenicity": "#ea580c",
+          "residue_plddt": "#2563eb", "splicing": "#dc2626", "rna_lfc": "#16a34a",
           "accessibility": "#9333ea", "gnomad_af": "#9ca3af"}
-names = {"residue_plddt": "AlphaFold pLDDT", "splicing": "AlphaGenome |splicing|",
+names = {"am_pathogenicity": "AlphaMissense",
+         "residue_plddt": "AlphaFold pLDDT", "splicing": "AlphaGenome |splicing|",
          "rna_lfc": "AlphaGenome |expression|", "accessibility": "AlphaGenome |accessibility|",
          "gnomad_af": "gnomAD AF (circular)"}
 for f in DEFAULT_FEATURES:
@@ -166,6 +175,51 @@ print(f"  pathogenic with pLDDT < 70 or no model: "
 MISSING = """missing = table[table["residue_plddt"].isna()]
 missing.groupby(["gene", "class", "consequence"]).size().rename("variants").to_frame()"""
 
+PAIRED = """plddt, am = Feature("residue_plddt", ""), Feature("am_pathogenicity", "")
+pd.Series(paired_auc_difference(table, am, plddt, n_boot=2000, seed=0)).to_frame(
+    "AlphaMissense (a) vs pLDDT (b)")"""
+
+AM_MISSED = """am_score = table["am_pathogenicity"]
+am_hit = (am_score >= AM_THRESHOLD).fillna(False)
+missed = table[~am_hit].assign(abs_splicing=abs_spl)
+print(f"Splicing threshold in var2fold.mechanism: {SPLICING_THRESHOLD}; "
+      f"95th percentile of benign here: {abs_spl[table['label'] == 0].quantile(0.95):.3f}")
+print(f"Pathogenic variants AlphaMissense misses or cannot score: {int(missed['label'].sum())} "
+      f"(no score: {int((missed['label'] == 1)[missed['am_pathogenicity'].isna()].sum())})")
+low = missed.dropna(subset=["am_pathogenicity"])
+print(f"Among variants with AlphaMissense < {AM_THRESHOLD}: AUC of |splicing| "
+      f"{roc_auc(low['abs_splicing'], low['label']):.2f}, of AlphaMissense itself "
+      f"{roc_auc(low['am_pathogenicity'], low['label']):.2f} "
+      f"({int(low['label'].sum())} pathogenic, {int((low['label'] == 0).sum())} benign)")
+missed[missed["label"] == 1].sort_values("abs_splicing", ascending=False)[
+    ["gene", "vcf_id", "consequence", "am_pathogenicity", "splicing", "residue_plddt"]]"""
+
+RULES = """am0 = am_score.fillna(0)  # no score: never flagged by AlphaMissense
+held_out = abs_spl > held_out_thresholds(abs_spl, table["label"], table["gene"])
+combined = am_hit | held_out
+budget = int((combined & (table["label"] == 0)).sum())
+lower_cut = matched_threshold(am0, table["label"], budget)
+rules = {
+    f"AlphaMissense >= {AM_THRESHOLD}": am_hit,
+    "VEP splice term": splice_term,
+    "|splicing| (held-out threshold)": held_out,
+    "AlphaMissense or VEP splice term": am_hit | splice_term,
+    "AlphaMissense or |splicing| (held-out)": combined,
+    f"AlphaMissense > {lower_cut:.3f} (same false positives)": am0 > lower_cut,
+}
+rule_performance(rules, table["label"], reference=f"AlphaMissense >= {AM_THRESHOLD}")"""
+
+RULES_BY_GENE = """rows = []
+for gene, sub in table.groupby("gene"):
+    for cls, label in (("pathogenic", 1), ("benign", 0)):
+        idx = sub.index[sub["label"] == label]
+        rows.append({"gene": gene, "class": cls, "AlphaMissense": int(am_hit[idx].sum()),
+                     "AlphaMissense or splicing": int(combined[idx].sum()), "of": len(idx)})
+pd.DataFrame(rows).pivot(index="gene", columns="class",
+                         values=["AlphaMissense", "AlphaMissense or splicing"])"""
+
+MECHANISM = """pd.crosstab(table["mechanism"].fillna("not enough scores"), table["class"])"""
+
 CONCLUSIONS = """## Conclusions
 
 **Structure separates the classes well.** AlphaFold pLDDT at the mutated residue gives an AUC of **0.82** (95% CI 0.77–0.87; n = 233 with a model). 72% of variants at residues with pLDDT > 90 are pathogenic, against 7% below 50: pathogenic missense variants concentrate in the folded domains, benign ones in disordered linkers. The signal holds within every gene with a model (AUC 0.69 in MLH1 to 0.89 in BRCA1).
@@ -174,15 +228,23 @@ CONCLUSIONS = """## Conclusions
 
 **The two signals are complementary.** Of the 31 pathogenic variants that structure cannot explain (pLDDT < 70 or no model), 10 have a splicing score above the 95th percentile of benign variants. These are candidates for a splicing mechanism and the clearest case for linking regulation and structure in one tool. A naive average of the two ranks does not raise the overall AUC, because splicing carries information only in its tail.
 
-**Expression and accessibility carry no signal here** (AUC 0.51 and 0.48, CIs spanning 0.5). This is the expected negative control: for coding missense variants, gene-level expression and local chromatin are not the mechanism.
+**AlphaMissense is the better classifier, as expected of a dedicated predictor.** Its AUC is **0.95** (0.92–0.97; n = 279 scored). On the 229 variants with both scores it beats pLDDT by 0.13 (paired 95% CI 0.07–0.19). var2fold does not compete with it; it now reports it.
+
+**Splicing finds what AlphaMissense misses.** At its published cut-off (0.564) AlphaMissense misses 9 pathogenic variants and cannot score 3 more (two that VEP calls *splice_donor*, one *start_lost*). **10 of those 12 have a high AlphaGenome splicing score**, including BRCA1 E1559K and D1778N, TP53 S106R and MSH2 G669V. Where AlphaMissense says "not pathogenic", |splicing| separates the classes with AUC 0.95 (9 pathogenic, 112 benign).
+
+**Flagging a variant when either score is high** detects 148 of 150 pathogenic variants, against 138 for AlphaMissense alone, and flags 29 benign variants instead of 20. With the splicing threshold set on the other genes only, lowering the AlphaMissense cut-off to the same 29 false positives reaches just 139. The gain over the free alternative is smaller: AlphaMissense plus VEP's splice terms detects 145 with 25 false positives. AlphaGenome's 3 extra pathogenic variants cost 4 more benign ones. All 23 variants with *both* signals are pathogenic.
+
+**Expression and accessibility carry no signal here** (AUC 0.51 and 0.47, CIs spanning 0.5). This is the expected negative control: for coding missense variants, gene-level expression and local chromatin are not the mechanism.
 
 ### Caveats
 
 * **gnomAD is circular** (AUC 0.89): ClinVar uses allele frequency to classify. It is a ceiling, not a competitor.
 * **Partial circularity for splicing**: ClinGen expert panels may cite SpliceAI predictions (ACMG PP3/BP7), and AlphaGenome's splicing signal will correlate with SpliceAI's.
+* **AlphaMissense has an easier job here than in practice**: its training used weak labels from population frequency and its cut-offs were calibrated on ClinVar, so overlap with these variants is likely. Its AUC is probably optimistic.
+* **The combined rule rests on few variants**: 12 pathogenic variants missed by AlphaMissense, 10 rescued. The classes are balanced by design; at the low share of pathogenic variants in real sequencing data, the extra false positives weigh much more.
 * **Missing structures are not random**: BRCA2 (3,418 aa) has no AlphaFold DB model served by the API, and 15 of the 25 PTEN benign "missense" variants lie in the N-terminal extension of the PTEN-L isoform, which is 5′ UTR in the canonical transcript. Both are excluded from the pLDDT AUC.
 * **Selection**: variants are ranked by ClinVar review stars, not sampled at random, and benign variants come from fewer expert panels. 300 variants in 6 genes gives wide per-gene intervals.
-* **Not a pathogenicity predictor.** pLDDT measures model confidence, not the effect of the substitution. Dedicated predictors (AlphaMissense, REVEL) are the right comparison for a follow-up."""
+* **Not a pathogenicity predictor.** pLDDT measures model confidence, not the effect of the substitution, and the mechanism column is a hypothesis, not a classification. Only AlphaMissense is compared here; REVEL and SpliceAI are the natural next comparisons."""
 
 cells = [
     md(INTRO),
@@ -213,6 +275,24 @@ cells = [
     code(COMPLEMENT),
     md("## 7. Which variants have no pLDDT?"),
     code(MISSING),
+    md(
+        "## 8. AlphaMissense: how much does a dedicated predictor add, and what does it miss?\n\nFirst, the AUC difference against pLDDT on the variants that have both scores (paired bootstrap)."
+    ),
+    code(PAIRED),
+    md(
+        "AlphaMissense scores the amino-acid change. A variant that acts through splicing should look harmless to it, which is where AlphaGenome could help:"
+    ),
+    code(AM_MISSED),
+    md(
+        "**Is it worth flagging a variant when either score is high?** A fair test needs three things: the splicing threshold for each gene is set on the benign variants of the *other* genes; the comparison is against simply lowering the AlphaMissense cut-off until it flags as many benign variants; and against the free alternative, VEP's own splice annotation."
+    ),
+    code(RULES),
+    md("Flagged variants per gene (25 of each class):"),
+    code(RULES_BY_GENE),
+    md(
+        "The `mechanism` column that var2fold reports (fixed thresholds, so slightly different from the held-out rule above):"
+    ),
+    code(MECHANISM),
     md(CONCLUSIONS),
 ]
 
