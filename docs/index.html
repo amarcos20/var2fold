@@ -63,7 +63,8 @@ and the 3D protein it hits: AlphaGenome + AlphaFold DB + ClinVar.">
 
   <div class="flow">
     <div class="step"><b>1 · ClinVar</b><span>known pathogenic variants for a gene</span></div>
-    <div class="step"><b>2 · Ensembl VEP</b><span>gene, consequence, residue, gnomAD</span></div>
+    <div class="step"><b>2 · Ensembl VEP</b><span>gene, consequence, residue,
+      gnomAD, AlphaMissense</span></div>
     <div class="step"><b>3 · AlphaGenome</b><span>predicted effect on expression,
       splicing, chromatin</span></div>
     <div class="step"><b>4 · AlphaFold DB</b><span>3D model and confidence at the
@@ -103,7 +104,7 @@ and the 3D protein it hits: AlphaGenome + AlphaFold DB + ClinVar.">
   <img src="img/benchmark_roc.png" alt="ROC curves of each var2fold feature on the ClinVar missense benchmark">
   <div>
     <h3>Benchmark: 300 ClinVar missense variants</h3>
-    <p>Do the scores carry information? On 150 pathogenic and 150 benign expert-reviewed missense variants in six genes, AlphaFold pLDDT at the mutated residue separates the classes with AUC 0.82. AlphaGenome splicing is weaker overall (AUC 0.67) but its top 20 scores are 19 pathogenic, and it flags 10 of the 31 pathogenic variants that structure cannot explain. Expression and accessibility show no signal, as expected for missense variants.</p>
+    <p>Do the scores carry information? On 150 pathogenic and 150 benign expert-reviewed missense variants in six genes, AlphaFold pLDDT at the mutated residue separates the classes with AUC 0.82 and the dedicated predictor AlphaMissense with 0.95. AlphaGenome splicing is weaker overall (AUC 0.67), but 19 of its top 20 scores are pathogenic and it flags 10 of the 12 pathogenic variants that AlphaMissense misses or cannot score. Expression and accessibility show no signal, as expected for missense variants.</p>
     <p><code>python notebooks/build_benchmark.py</code></p>
     <div class="links">
       <a class="primary" href="benchmark/report.html">Full analysis</a>
@@ -119,10 +120,10 @@ papermill notebooks/gene_report.ipynb YOUR_GENE.ipynb -p gene YOUR_GENE</pre>
 
   <h2>About this snapshot</h2>
   <p class="notice">Research use only, not for clinical decision-making. These pages were
-  generated on <strong>2026-11-15</strong>. ClinVar, Ensembl, AlphaFold DB and AlphaGenome
+  generated on <strong>2026-11-25</strong>. ClinVar, Ensembl, AlphaFold DB and AlphaGenome
   change over time; each case lists the exact versions in its <code>provenance.json</code>
   and in the panel at the bottom of its 3D viewer.</p>
-  <ul class="attr"><li><strong>AlphaGenome.</strong> Predictions from AlphaGenome (Google DeepMind), API used under the AlphaGenome Terms of Service (https://alphagenome.google/terms): outputs are for non-commercial research use only, not for clinical decision-making, and not for training other models. Avsec et al., Nature 649, 1206-1218 (2026).</li><li><strong>AlphaFold DB.</strong> Structures from the AlphaFold Protein Structure Database (EMBL-EBI), CC-BY-4.0. Jumper et al., Nature 2021; Varadi et al., Nucleic Acids Res. 2024.</li><li><strong>ClinVar.</strong> Variant classifications from ClinVar (NCBI). Landrum et al., Nucleic Acids Res.</li><li><strong>Ensembl.</strong> Annotation from Ensembl VEP and REST. Martin et al., Nucleic Acids Res. 2023.</li><li><strong>UniProt.</strong> Protein domains from UniProtKB, CC-BY-4.0.</li></ul>
+  <ul class="attr"><li><strong>AlphaGenome.</strong> Predictions from AlphaGenome (Google DeepMind), API used under the AlphaGenome Terms of Service (https://alphagenome.google/terms): outputs are for non-commercial research use only, not for clinical decision-making, and not for training other models. Avsec et al., Nature 649, 1206-1218 (2026).</li><li><strong>AlphaFold DB.</strong> Structures from the AlphaFold Protein Structure Database (EMBL-EBI), CC-BY-4.0. Jumper et al., Nature 2021; Varadi et al., Nucleic Acids Res. 2024.</li><li><strong>AlphaMissense.</strong> Missense pathogenicity scores from AlphaMissense (Google DeepMind), read through Ensembl VEP, CC-BY-4.0. Cheng et al., Science 381, eadg7492 (2023).</li><li><strong>ClinVar.</strong> Variant classifications from ClinVar (NCBI). Landrum et al., Nucleic Acids Res.</li><li><strong>Ensembl.</strong> Annotation from Ensembl VEP and REST. Martin et al., Nucleic Acids Res. 2023.</li><li><strong>UniProt.</strong> Protein domains from UniProtKB, CC-BY-4.0.</li></ul>
   <footer>var2fold 0.1.0 · built with <code>scripts/build_site.py</code></footer>
 </main>
 </body>

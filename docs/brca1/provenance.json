@@ -1,8 +1,8 @@
 {
-  "generated_utc": "2026-11-15T17:36:40Z",
+  "generated_utc": "2026-11-25T19:12:32Z",
   "software": {
     "var2fold": "0.1.0",
-    "git_commit": "3588031",
+    "git_commit": "6447dc3",
     "python": "3.14.8",
     "alphagenome_sdk": "2.0.0"
   },
@@ -37,6 +37,7 @@
   "attribution": {
     "AlphaGenome": "Predictions from AlphaGenome (Google DeepMind), API used under the AlphaGenome Terms of Service (https://alphagenome.google/terms): outputs are for non-commercial research use only, not for clinical decision-making, and not for training other models. Avsec et al., Nature 649, 1206-1218 (2026).",
     "AlphaFold DB": "Structures from the AlphaFold Protein Structure Database (EMBL-EBI), CC-BY-4.0. Jumper et al., Nature 2021; Varadi et al., Nucleic Acids Res. 2024.",
+    "AlphaMissense": "Missense pathogenicity scores from AlphaMissense (Google DeepMind), read through Ensembl VEP, CC-BY-4.0. Cheng et al., Science 381, eadg7492 (2023).",
     "ClinVar": "Variant classifications from ClinVar (NCBI). Landrum et al., Nucleic Acids Res.",
     "Ensembl": "Annotation from Ensembl VEP and REST. Martin et al., Nucleic Acids Res. 2023.",
     "UniProt": "Protein domains from UniProtKB, CC-BY-4.0."

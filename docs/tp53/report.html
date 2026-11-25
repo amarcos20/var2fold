@@ -7796,7 +7796,7 @@ a.anchor-link {
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light"><div style="font:14px system-ui,sans-serif;padding:10px 16px;border-bottom:1px solid #ccc"><a href="../">← var2fold</a> · <a href="viewer.html">3D viewer</a> · Executed notebook, rendered as a static page. Research use only.</div>
 <main>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0c65b0da">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=8db767c0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7816,7 +7816,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=6ff335cb">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=d49f2031">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7856,7 +7856,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=08c1b56c">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=b9b2ec1c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7866,7 +7866,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=95403c53">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=bc238b23">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7877,7 +7877,8 @@ a.anchor-link {
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">results</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run_vcf</span><span class="p">(</span><span class="n">VCF</span><span class="p">,</span> <span class="n">conditions</span><span class="o">=</span><span class="p">[</span><span class="n">COLON</span><span class="p">])</span>
 <span class="n">table</span> <span class="o">=</span> <span class="n">batch_table</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
 <span class="n">table</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">vcf_id</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">]</span>
-<span class="n">table</span><span class="p">[[</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"variant"</span><span class="p">,</span> <span class="s2">"protein_change"</span><span class="p">,</span> <span class="s2">"clinvar"</span><span class="p">,</span> <span class="s2">"gnomad_af"</span><span class="p">,</span> <span class="s2">"residue_plddt"</span><span class="p">,</span>
+<span class="n">table</span><span class="p">[[</span><span class="s2">"label"</span><span class="p">,</span> <span class="s2">"variant"</span><span class="p">,</span> <span class="s2">"protein_change"</span><span class="p">,</span> <span class="s2">"clinvar"</span><span class="p">,</span> <span class="s2">"gnomad_af"</span><span class="p">,</span> <span class="s2">"am_pathogenicity"</span><span class="p">,</span>
+       <span class="s2">"residue_plddt"</span><span class="p">,</span>
        <span class="s2">"rna_lfc"</span><span class="p">,</span> <span class="s2">"splicing"</span><span class="p">,</span> <span class="s2">"accessibility"</span><span class="p">]]</span>
 </pre></div>
 </div>
@@ -7914,6 +7915,7 @@ a.anchor-link {
 <th>protein_change</th>
 <th>clinvar</th>
 <th>gnomad_af</th>
+<th>am_pathogenicity</th>
 <th>residue_plddt</th>
 <th>rna_lfc</th>
 <th>splicing</th>
@@ -7928,6 +7930,7 @@ a.anchor-link {
 <td>P/R@72</td>
 <td>Benign</td>
 <td>7.1630e-01</td>
+<td>0.0724</td>
 <td>48.25</td>
 <td>0.0209</td>
 <td>0.2295</td>
@@ -7940,6 +7943,7 @@ a.anchor-link {
 <td>R/H@175</td>
 <td>Pathogenic</td>
 <td>6.5700e-06</td>
+<td>0.9857</td>
 <td>96.62</td>
 <td>0.0050</td>
 <td>0.1437</td>
@@ -7952,6 +7956,7 @@ a.anchor-link {
 <td>Y/C@220</td>
 <td>Pathogenic</td>
 <td>6.5730e-06</td>
+<td>0.8515</td>
 <td>97.69</td>
 <td>0.0085</td>
 <td>0.5029</td>
@@ -7964,6 +7969,7 @@ a.anchor-link {
 <td>G/S@245</td>
 <td>Pathogenic</td>
 <td>6.5810e-06</td>
+<td>0.9732</td>
 <td>94.81</td>
 <td>0.0138</td>
 <td>0.0623</td>
@@ -7976,6 +7982,7 @@ a.anchor-link {
 <td>R/Q@248</td>
 <td>Pathogenic</td>
 <td>1.9740e-05</td>
+<td>0.9963</td>
 <td>97.25</td>
 <td>-0.0074</td>
 <td>0.2263</td>
@@ -7988,6 +7995,7 @@ a.anchor-link {
 <td>R/W@248</td>
 <td>Pathogenic</td>
 <td>6.1570e-06</td>
+<td>0.9968</td>
 <td>97.25</td>
 <td>-0.0080</td>
 <td>0.1387</td>
@@ -8000,6 +8008,7 @@ a.anchor-link {
 <td>R/H@273</td>
 <td>Pathogenic</td>
 <td>1.9710e-05</td>
+<td>0.9889</td>
 <td>98.56</td>
 <td>-0.0049</td>
 <td>0.0872</td>
@@ -8012,6 +8021,7 @@ a.anchor-link {
 <td>R/W@282</td>
 <td>Pathogenic/Likely pathogenic</td>
 <td>6.5780e-06</td>
+<td>0.9462</td>
 <td>97.50</td>
 <td>0.0047</td>
 <td>0.1044</td>
@@ -8025,7 +8035,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=73318c40">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=a27ae04a">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8035,7 +8045,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1e22194a">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=156403fd">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8070,7 +8080,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e77218da">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d46ac218">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8080,7 +8090,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=45535f79">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=1937558a">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8110,7 +8120,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c7856775">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6fd5e3ae">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8120,7 +8130,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f7ad7652">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ed650a51">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8281,7 +8291,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=fbf7fd3d">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=eb4b48e0">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8291,7 +8301,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=be0fd3c2">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d547568d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8320,7 +8330,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=fbb23a79">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=b5b3a0ab">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8331,7 +8341,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6a0a05d4">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f1f46992">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
