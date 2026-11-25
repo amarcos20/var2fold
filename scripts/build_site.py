@@ -73,10 +73,10 @@ BENCHMARK = {
     "blurb": (
         "Do the scores carry information? On 150 pathogenic and 150 benign expert-reviewed "
         "missense variants in six genes, AlphaFold pLDDT at the mutated residue separates the "
-        "classes with AUC 0.82. AlphaGenome splicing is weaker overall (AUC 0.67) but its top "
-        "20 scores are 19 pathogenic, and it flags 10 of the 31 pathogenic variants that "
-        "structure cannot explain. Expression and accessibility show no signal, as expected "
-        "for missense variants."
+        "classes with AUC 0.82 and the dedicated predictor AlphaMissense with 0.95. AlphaGenome "
+        "splicing is weaker overall (AUC 0.67), but 19 of its top 20 scores are pathogenic and "
+        "it flags 10 of the 12 pathogenic variants that AlphaMissense misses or cannot score. "
+        "Expression and accessibility show no signal, as expected for missense variants."
     ),
 }
 
@@ -173,7 +173,8 @@ and the 3D protein it hits: AlphaGenome + AlphaFold DB + ClinVar.">
 
   <div class="flow">
     <div class="step"><b>1 · ClinVar</b><span>known pathogenic variants for a gene</span></div>
-    <div class="step"><b>2 · Ensembl VEP</b><span>gene, consequence, residue, gnomAD</span></div>
+    <div class="step"><b>2 · Ensembl VEP</b><span>gene, consequence, residue,
+      gnomAD, AlphaMissense</span></div>
     <div class="step"><b>3 · AlphaGenome</b><span>predicted effect on expression,
       splicing, chromatin</span></div>
     <div class="step"><b>4 · AlphaFold DB</b><span>3D model and confidence at the

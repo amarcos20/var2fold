@@ -8,7 +8,7 @@
 
 `var2fold` starts from a variant, a VCF, a region, or just a **gene symbol** (its known pathogenic variants are pulled from ClinVar), and links three data sources:
 
-1. **Ensembl VEP / REST** finds the gene, the consequence, the protein position and the UniProt accession for a GRCh38 variant or region. It also returns the allele-specific ClinVar significance, rsID and gnomAD frequency.
+1. **Ensembl VEP / REST** finds the gene, the consequence, the protein position and the UniProt accession for a GRCh38 variant or region. It also returns the allele-specific ClinVar significance, rsID, gnomAD frequency and the [AlphaMissense](https://doi.org/10.1126/science.adg7492) score.
 2. **[AlphaGenome](https://deepmind.google.com/science/alphagenome)** (Google DeepMind) scores the variant with the model's recommended variant scorers (expression, chromatin accessibility, histone marks, TF binding, methylation, splicing, 3D contacts) over up to 1 Mb of sequence context, using the AlphaGenome 2 SDK.
 3. **[AlphaFold Protein Structure Database](https://alphafold.ebi.ac.uk)** (EMBL-EBI) supplies the predicted 3D structure, with per-residue pLDDT confidence at the mutated residue.
 
@@ -20,15 +20,29 @@ On **300 expert-reviewed missense variants** in six genes (BRCA1, BRCA2, TP53, M
 
 | Feature | ROC AUC (95% CI) | Reading |
 |---|---|---|
+| AlphaMissense (dedicated predictor, for comparison) | **0.95** (0.92–0.97) | the better classifier, as expected |
 | AlphaFold pLDDT at the mutated residue | **0.82** (0.77–0.87) | pathogenic variants sit in folded domains |
 | AlphaGenome \|splicing effect\| | **0.67** (0.61–0.73) | weak on average, but 19 of the top 20 scores are pathogenic |
 | AlphaGenome \|expression effect\| | 0.51 (0.44–0.57) | no signal (expected for missense) |
-| AlphaGenome \|accessibility effect\| | 0.48 (0.41–0.54) | no signal (expected for missense) |
+| AlphaGenome \|accessibility effect\| | 0.47 (0.41–0.54) | no signal (expected for missense) |
 | gnomAD allele frequency | 0.89 (0.86–0.93) | ceiling only: ClinVar uses it to classify |
 
 ![ROC curves on the ClinVar missense benchmark](docs/img/benchmark_roc.png)
 
-Structure and regulation are **complementary**: of the 31 pathogenic variants that structure cannot explain (pLDDT < 70 or no model), AlphaGenome gives 10 a splicing score above the 95th percentile of benign variants. Many are "missense" variants on the last bases of an exon, such as BRCA1 D1692H and E1559K. The notebook covers per-gene results and the caveats (circularity, missing structures for BRCA2, the PTEN-L isoform, selection by review status). The variant set is fixed in [`examples/clinvar_missense_benchmark.vcf`](examples/clinvar_missense_benchmark.vcf) (built by `scripts/build_benchmark_set.py`); rebuild the notebook with `python notebooks/build_benchmark.py`.
+Structure and regulation are **complementary**: of the 31 pathogenic variants that structure cannot explain (pLDDT < 70 or no model), AlphaGenome gives 10 a splicing score above the 95th percentile of benign variants. Many are "missense" variants on the last bases of an exon, such as BRCA1 D1692H and E1559K. 
+
+**Splicing also finds what AlphaMissense misses.** AlphaMissense misses or cannot score 12 of the 150 pathogenic variants, and 10 of those have a high AlphaGenome splicing score. Flagging a variant when either score is high, with the splicing threshold set on the other genes only:
+
+| Rule | Pathogenic detected (of 150) | Benign flagged (of 150) |
+|---|---:|---:|
+| AlphaMissense ≥ 0.564 (published cut-off) | 138 | 20 |
+| AlphaMissense, cut-off lowered to 29 false positives | 139 | 29 |
+| AlphaMissense or a VEP splice term | 145 | 25 |
+| **AlphaMissense or AlphaGenome splicing** | **148** | 29 |
+
+Most of the gain over AlphaMissense alone is already in VEP's splice annotation; AlphaGenome adds 3 pathogenic variants for 4 more benign ones. The numbers are small and the classes are balanced by design, so this is evidence of complementarity, not a recommended clinical rule.
+
+The notebook covers per-gene results and the caveats (circularity, including AlphaMissense's, missing structures for BRCA2, the PTEN-L isoform, selection by review status). The variant set is fixed in [`examples/clinvar_missense_benchmark.vcf`](examples/clinvar_missense_benchmark.vcf) (built by `scripts/build_benchmark_set.py`); rebuild the notebook with `python notebooks/build_benchmark.py`.
 
 ## Architecture
 
@@ -60,14 +74,15 @@ flowchart LR
 | `models.py` | Pydantic models: `GenomicVariant`, `GenomicInterval`, `VariantAnnotation`, `VariantScores`/`ScorerSummary`, `TrackSummary`, `AlphaFoldEntry`, `ProteinFeature`, `PipelineResult` |
 | `alphagenome_client.py` | Wraps the official SDK (`score_variant`, `predict_variant`, `predict_interval`), adds a content-addressed JSON cache and a throttle, summarises scores per scorer and compares conditions |
 | `alphafold_client.py` | AlphaFold DB metadata, cached structure download, per-residue pLDDT parsing |
-| `gene_mapping.py` | Variant/region → gene → UniProt, plus ClinVar, rsID and gnomAD AF (batched Ensembl VEP, Ensembl overlap, UniProt search) and UniProt domain architecture |
+| `gene_mapping.py` | Variant/region → gene → UniProt, plus ClinVar, rsID, gnomAD AF and AlphaMissense (batched Ensembl VEP, Ensembl overlap, UniProt search) and UniProt domain architecture |
 | `clinvar.py` | Gene symbol → known ClinVar variants (NCBI E-utilities): SPDI → VCF coordinates, ranking by review status with ties spread along the gene, VCF export |
+| `mechanism.py` | Per-variant hypothesis (protein, splicing, both, none) from AlphaMissense and the AlphaGenome splicing effect |
 | `vcf.py` | Dependency-free VCF reader (plain or gzip); splits multi-allelic records and skips symbolic ALTs |
 | `http_session.py` | Shared `requests` session that retries 429/5xx and honours `Retry-After` |
 | `report.py` | Self-contained HTML report: 3Dmol.js viewer coloured by pLDDT, mutated residue highlighted |
 | `gene_viewer.py` | One HTML page per batch: every variant on the AlphaFold model, clickable table, provenance panel |
 | `provenance.py` | Date, git commit, SDK, Ensembl release, AlphaFold model versions, parameters and data-source attribution |
-| `validation.py` | Benchmark helpers: ClinVar labels, dependency-free ROC AUC with bootstrap CIs and Mann-Whitney p, per-gene AUC |
+| `validation.py` | Benchmark helpers: ClinVar labels, dependency-free ROC AUC with bootstrap CIs and Mann-Whitney p, per-gene AUC, paired AUC difference, held-out thresholds |
 | `plots.py` | Notebook figures: pLDDT profile with variants and domains (collision-free labels), AlphaGenome effect panels |
 | `pipeline.py` | Orchestration, batch summary and data-driven findings, reporting, and the CLI |
 
@@ -78,6 +93,7 @@ flowchart LR
 - **Windows match the SDK:** `GenomicInterval.resized` reproduces `genome.Interval.resize` exactly. AlphaGenome is not perfectly shift-invariant, so a 1 bp offset in the window would change the scores.
 - **Caching:** each AlphaGenome request is canonicalised (kind, variant or region, window, condition, outputs) and hashed with SHA-256. The reduced result is stored as JSON under `.cache/alphagenome/`. Repeated runs cost zero API quota. Pass `--no-cache` to force a live call.
 - **Conditions:** AlphaGenome 2 predicts for one *condition*, built from at most one ontology term per type, e.g. `UBERON:0000178_CL:0001054` (blood, CD14+ monocytes). Repeat `-c/--condition` to compare several. Each condition is its own cached call, and the results are pivoted into one table with a column per biosample.
+- **Mechanism hypothesis:** `protein` means AlphaMissense ≥ 0.564, `splicing` means an absolute splicing effect above 0.483 (the 95th percentile of benign benchmark variants), `both` and `none` follow. A missing score is never read as a low one: if the rest cannot tell, the value is empty. It is a hypothesis to test, not a classification.
 - **Coordinates:** GRCh38 throughout. Variants are 1-based (VCF). Intervals are parsed from 1-based UCSC strings and stored 0-based half-open (BED/AlphaGenome).
 - **Secrets:** the key is read only from `os.getenv("ALPHAGENOME_API_KEY")`. The placeholder value counts as unset, and the key is masked in every `repr`.
 
@@ -150,7 +166,7 @@ Each run prints a summary and writes:
 - `data/structures/AF-<acc>-F1-model_v*.pdb`: the downloaded structure
 - `gene` mode: `results/<GENE>_clinvar_<consequence>.vcf` (the exact selection, dated and re-runnable with `vcf`) and `results/<GENE>_clinvar_<consequence>_summary.csv`
 - `gene` and `vcf` modes: `<stem>_viewer.html` (all variants on one interactive structure) and `<stem>_provenance.json` (versions and parameters behind the run)
-- `vcf` mode: `results/<vcf>_summary.csv`, with one row per (variant, condition). Columns: gene, protein change, ClinVar, gnomAD AF, residue pLDDT, and representative RNA LFC, splicing and accessibility effects. Add `--reports` for per-variant JSON/HTML.
+- `vcf` mode: `results/<vcf>_summary.csv`, with one row per (variant, condition). Columns: gene, protein change, ClinVar, gnomAD AF, AlphaMissense score and class, residue pLDDT, representative RNA LFC, splicing and accessibility effects, and the mechanism hypothesis. Add `--reports` for per-variant JSON/HTML.
 
 ### Python API
 
@@ -234,7 +250,7 @@ Each page shows the generation date and the versions used (Ensembl release, Alph
 ## Development
 
 ```bash
-pytest --cov=var2fold   # 105 offline tests, ~93% coverage, no network or API key
+pytest --cov=var2fold   # 130 offline tests, ~93% coverage, no network or API key
 ruff check . && ruff format --check .
 ```
 
@@ -249,8 +265,9 @@ Every HTTP dependency (Ensembl, UniProt, AlphaFold DB, NCBI E-utilities) is repl
 - The AlphaGenome 2 tidy output has raw scores only (no quantile normalisation), so magnitudes are comparable within a scorer but not across scorers.
 - Raw-track summaries (`--outputs`) are deliberately coarse (window sums and max |Δ|). Use the variant scores for interpretation.
 - AlphaFold DB models are monomer predictions. pLDDT measures model confidence, not the effect of the mutation. Very long proteins (e.g. BRCA2) have no model served by the AlphaFold DB API.
-- The benchmark covers missense variants in six well-studied genes. It shows which signals carry information, not how var2fold compares with dedicated pathogenicity predictors (AlphaMissense, REVEL).
+- The benchmark covers missense variants in six well-studied genes. Of the dedicated predictors only AlphaMissense is compared, and its AUC is probably optimistic (its cut-offs were calibrated on ClinVar).
+- The splicing threshold behind the mechanism hypothesis comes from missense variants in transverse colon with a 1 Mb window. With other tissues, windows or variant types treat it as indicative.
 
 ## Licence & attribution
 
-Code: [MIT](LICENSE). AlphaGenome outputs are subject to the [AlphaGenome Terms of Use](https://deepmind.google.com/science/alphagenome). AlphaFold DB data is CC-BY-4.0 (Jumper et al. 2021; Varadi et al. 2024).
+Code: [MIT](LICENSE). AlphaGenome outputs are subject to the [AlphaGenome Terms of Use](https://deepmind.google.com/science/alphagenome). AlphaFold DB data is CC-BY-4.0 (Jumper et al. 2021; Varadi et al. 2024). AlphaMissense predictions are CC-BY-4.0 (Cheng et al. 2023).
