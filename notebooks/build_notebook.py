@@ -55,7 +55,8 @@ One call runs the whole pipeline for the VCF: batched VEP annotation, AlphaGenom
     code("""results = pipeline.run_vcf(VCF, conditions=[COLON])
 table = batch_table(results)
 table["label"] = [r.vcf_id for r in results]
-table[["label", "variant", "protein_change", "clinvar", "gnomad_af", "am_pathogenicity", "residue_plddt",
+table[["label", "variant", "protein_change", "clinvar", "gnomad_af", "am_pathogenicity",
+       "residue_plddt",
        "rna_lfc", "splicing", "accessibility"]]"""),
     md("""## 2. Where do the hotspots sit on the structure?
 
