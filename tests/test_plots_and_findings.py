@@ -103,6 +103,8 @@ def test_batch_findings_counts_alphamissense_classes():
         am_pathogenicity=[0.9, 0.8, 0.1, None],
         am_class=["likely_pathogenic", "likely_pathogenic", "likely_benign", None],
     )
+    table["mechanism"] = ["both", "protein", "none", None]
+    assert batch_findings(table)[-1].endswith("1 none, 1 protein, 1 both (A1B).")
     line = next(x for x in batch_findings(table) if x.startswith("AlphaMissense"))
     assert line == (
         "AlphaMissense (3 missense variant(s) scored): 2 likely pathogenic, 1 likely benign; "

@@ -55,6 +55,7 @@ from var2fold.clinvar import (
 )
 from var2fold.config import MissingCredentialError, Settings
 from var2fold.gene_mapping import GeneMapper
+from var2fold.mechanism import mechanism_hypothesis
 from var2fold.models import (
     GenomicInterval,
     GenomicVariant,
@@ -310,6 +311,11 @@ def _top_effect(
     return max(hits, key=lambda s: s.max_abs_score).top_score if hits else None
 
 
+def top_splicing(vs: VariantScores) -> float | None:
+    """Strongest signed splicing effect (splice sites, site usage or junctions)."""
+    return _top_effect(vs, {"SPLICE_SITES", "SPLICE_SITE_USAGE", "SPLICE_JUNCTIONS"})
+
+
 def batch_table(results: Sequence[PipelineResult]) -> pd.DataFrame:
     """One row per (variant, condition): annotation, ClinVar, structure and key effect scores.
 
@@ -343,15 +349,15 @@ def batch_table(results: Sequence[PipelineResult]) -> pd.DataFrame:
         if not r.variant_scores:
             rows.append(base)
         for vs in r.variant_scores:
+            splicing = top_splicing(vs)
             rows.append(
                 {
                     **base,
                     "condition": vs.label,
                     "rna_lfc": _top_effect(vs, {"RNA_SEQ"}, "GeneMaskLFC"),
-                    "splicing": _top_effect(
-                        vs, {"SPLICE_SITES", "SPLICE_SITE_USAGE", "SPLICE_JUNCTIONS"}
-                    ),
+                    "splicing": splicing,
                     "accessibility": _top_effect(vs, {"DNASE", "ATAC"}),
+                    "mechanism": mechanism_hypothesis(a.am_pathogenicity, splicing),
                 }
             )
     return pd.DataFrame(rows)
@@ -426,6 +432,17 @@ def batch_findings(table: pd.DataFrame, label_col: str = "vcf_id") -> list[str]:
                     "splice-region variant(s), an independent hint that the score is not noise"
                 )
         out.append(sentence + ".")
+
+    if "mechanism" in table and table["mechanism"].notna().any():
+        first = table[table["condition"] == table["condition"].dropna().iloc[0]]
+        groups = first.dropna(subset=["mechanism"]).groupby("mechanism")["_label"]
+        parts = [f"{len(v)} {m}" for m, v in groups if m not in ("splicing", "both")]
+        parts += [f"{len(v)} {m} ({', '.join(v)})" for m, v in groups if m in ("splicing", "both")]
+        out.append(
+            "Mechanism hypothesis (AlphaMissense and AlphaGenome splicing thresholds): "
+            + ", ".join(parts)
+            + "."
+        )
     return out
 
 
@@ -515,6 +532,10 @@ def print_summary(result: PipelineResult) -> None:
         print(f"\nAlphaGenome raw tracks ({src}, {pred.condition}, window {pred.interval}):")
         df = pd.DataFrame([t.model_dump(exclude_none=True) for t in pred.tracks])
         print(df.to_string(index=False) if not df.empty else "  (no tracks returned)")
+    if result.annotation and result.variant_scores:
+        for vs in result.variant_scores:
+            m = mechanism_hypothesis(result.annotation.am_pathogenicity, top_splicing(vs))
+            print(f"Mechanism hypothesis ({vs.label}): {m or 'not enough scores'}")
     for s in result.structures:
         e = s.entry
         print(f"\nAlphaFold:   {e.entry_id} - {e.description or e.gene or ''}")

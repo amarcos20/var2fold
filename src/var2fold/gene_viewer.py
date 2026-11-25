@@ -11,8 +11,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from var2fold.mechanism import AM_THRESHOLD, SPLICING_THRESHOLD, mechanism_hypothesis
 from var2fold.models import PipelineResult, StructureResult
-from var2fold.pipeline import _top_effect
+from var2fold.pipeline import _top_effect, top_splicing
 from var2fold.report import PLDDT_BANDS, THREEDMOL_URL, _e, _script_json
 
 _PAGE = """<!doctype html>
@@ -110,6 +111,7 @@ _PAGE = """<!doctype html>
             <th>Variant</th><th>Genomic</th><th>Consequence</th>
             <th class="num">pLDDT</th><th class="num">AlphaMis.</th><th class="num">RNA LFC</th>
             <th class="num">Splicing</th><th class="num">Access.</th>
+            <th>Mechanism</th>
           </tr></thead>
           <tbody id="rows">{rows}</tbody>
         </table></div>
@@ -204,6 +206,7 @@ _PAGE = """<!doctype html>
       ["pLDDT", v.plddt === null ? "-" : v.plddt.toFixed(1) + " (" + v.band + ")"],
       ["RNA LFC", fmt(v.rna_lfc)], ["Splicing", fmt(v.splicing)],
       ["Accessibility", fmt(v.accessibility)],
+      ["Mechanism hypothesis", v.mechanism === null ? "-" : v.mechanism],
     ];
     document.getElementById("detail").innerHTML = rows
       .map(([k, val]) => "<dt>" + esc(k) + "</dt><dd>" + esc(val) + "</dd>").join("");
@@ -255,6 +258,7 @@ def variant_rows(results: Sequence[PipelineResult], structure: StructureResult) 
         s = r.structures[0] if r.structures else None
         on_model = s is not None and s.entry.entry_id == structure.entry.entry_id and s.residue
         vs = r.variant_scores[0] if r.variant_scores else None
+        splicing = top_splicing(vs) if vs else None
         rows.append(
             {
                 "label": r.vcf_id or r.query,
@@ -273,12 +277,9 @@ def variant_rows(results: Sequence[PipelineResult], structure: StructureResult) 
                 "plddt": s.residue_plddt if on_model else None,
                 "band": s.residue_confidence if on_model else None,
                 "rna_lfc": _top_effect(vs, {"RNA_SEQ"}, "GeneMaskLFC") if vs else None,
-                "splicing": _top_effect(
-                    vs, {"SPLICE_SITES", "SPLICE_SITE_USAGE", "SPLICE_JUNCTIONS"}
-                )
-                if vs
-                else None,
+                "splicing": splicing,
                 "accessibility": _top_effect(vs, {"DNASE", "ATAC"}) if vs else None,
+                "mechanism": mechanism_hypothesis(a.am_pathogenicity if a else None, splicing),
                 "condition": vs.label if vs else None,
             }
         )
@@ -345,7 +346,8 @@ def render_gene_html(
             f'<td class="num">{_num(v["am_score"], digits=2, signed=False)}</td>'
             f'<td class="num">{_num(v["rna_lfc"])}</td>'
             f'<td class="num">{_num(v["splicing"])}</td>'
-            f'<td class="num">{_num(v["accessibility"])}</td></tr>'
+            f'<td class="num">{_num(v["accessibility"])}</td>'
+            f"<td>{_e(v['mechanism'] or '-')}</td></tr>"
         )
     conditions = {v["condition"] for v in rows if v["condition"]}
     score_note = (
@@ -353,6 +355,9 @@ def render_gene_html(
         + (f" in {', '.join(sorted(conditions))}" if conditions else "")
         + ": strongest signed effect per scorer family. Raw scores, no calibrated thresholds:"
         " compare variants down a column, never across columns."
+        f" Mechanism is a hypothesis: protein = AlphaMissense at or above {AM_THRESHOLD},"
+        f" splicing = |splicing effect| above {SPLICING_THRESHOLD} (95th percentile of benign"
+        " benchmark variants)."
         if conditions
         else "AlphaGenome was not run for these variants."
     )

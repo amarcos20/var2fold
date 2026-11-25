@@ -79,6 +79,7 @@ def test_variant_rows(tmp_path):
     rows = variant_rows(results, results[0].structures[0])
     assert rows[0]["consequence"] == "missense, splice region"
     assert rows[0]["residue"] == 2 and rows[0]["splicing"] == 1.5 and rows[0]["rna_lfc"] == -0.25
+    assert rows[0]["mechanism"] == "both" and rows[1]["mechanism"] is None
     assert rows[0]["am"] == "0.986 (likely pathogenic)" and rows[1]["am"] is None
     assert rows[1]["residue"] is None  # other AlphaFold fragment: not on this model
     assert rows[2]["rna_lfc"] is None and rows[2]["label"] == "chr17:2:A>G"
