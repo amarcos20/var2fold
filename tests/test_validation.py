@@ -11,9 +11,13 @@ from var2fold.validation import (
     bootstrap_auc_ci,
     clinvar_label,
     evaluate_features,
+    held_out_thresholds,
     mann_whitney_p,
+    matched_threshold,
+    paired_auc_difference,
     roc_auc,
     roc_points,
+    rule_performance,
     vcf_clinvar_labels,
 )
 
@@ -139,3 +143,52 @@ def test_benign_significance_and_tier():
     firm = {"review_status": "reviewed by expert panel", "classification": "Benign"}
     likely = {"review_status": "reviewed by expert panel", "classification": "Likely benign"}
     assert _tier(firm) < _tier(likely)
+
+
+def test_paired_auc_difference_uses_only_shared_variants():
+    table = pd.DataFrame(
+        {
+            "good": [0.9, 0.8, 0.7, 0.3, 0.2, 0.1, None],
+            "bad": [0.5, 0.1, 0.9, 0.4, 0.8, 0.2, 0.9],
+            "label": [1, 1, 1, 0, 0, 0, 0],
+        }
+    )
+    d = paired_auc_difference(table, Feature("good", ""), Feature("bad", ""), n_boot=200)
+    assert d["n"] == 6 and d["auc_a"] == 1.0
+    assert d["difference"] == pytest.approx(d["auc_a"] - d["auc_b"])
+    assert d["ci_low"] <= d["difference"] <= d["ci_high"]
+    same = paired_auc_difference(table, Feature("good", ""), Feature("good", ""), n_boot=50)
+    assert same["ci_low"] == same["ci_high"] == 0.0
+    one_class = paired_auc_difference(table[:3], Feature("good", ""), Feature("bad", ""))
+    assert math.isnan(one_class["difference"])
+
+
+def test_held_out_thresholds_never_see_their_own_group():
+    scores = pd.Series([1.0, 1.0, 100.0, 100.0, 9.0])
+    labels = pd.Series([0, 0, 0, 0, 1])  # the pathogenic variant never sets a threshold
+    groups = pd.Series(["A", "A", "B", "B", "B"])
+    assert list(held_out_thresholds(scores, labels, groups)) == [100.0, 100.0, 1.0, 1.0, 1.0]
+
+
+def test_matched_threshold_respects_the_false_positive_budget():
+    scores = pd.Series([0.9, 0.6, 0.6, 0.2, 0.95])
+    labels = pd.Series([0, 0, 0, 0, 1])
+    for budget, flagged in ((0, 0), (1, 1), (2, 1), (3, 3)):  # ties are never split
+        t = matched_threshold(scores, labels, budget)
+        assert int(((scores > t) & (labels == 0)).sum()) == flagged <= budget
+    assert matched_threshold(scores, labels, 4) == float("-inf")
+
+
+def test_rule_performance_counts_and_extras():
+    labels = pd.Series([1, 1, 0, 0])
+    perf = rule_performance(
+        {
+            "base": pd.Series([True, False, False, False]),
+            "wider": pd.Series([True, True, True, False]),
+        },
+        labels,
+        reference="base",
+    )
+    assert perf.loc["base", "sensitivity"] == 0.5 and perf.loc["base", "specificity"] == 1.0
+    assert perf.loc["wider", "extra_pathogenic_detected"] == 1
+    assert perf.loc["wider", "extra_benign_flagged"] == 1

@@ -9,6 +9,9 @@ Pure functions over a labelled `batch_table` (no network, no extra dependencies)
 * `bootstrap_auc_ci` resamples within each class, keeping both classes present.
 * `evaluate_features` builds the summary table: one row per feature, with AUC,
   95% bootstrap CI and a two-sided Mann-Whitney p-value (normal approximation).
+* `paired_auc_difference` compares two features on the variants that have both.
+* `held_out_thresholds` sets a cut-off for each gene from the other genes only, and
+  `rule_performance` / `matched_threshold` compare yes/no rules at equal false positives.
 
 AUC is oriented by each feature's stated direction ("higher means pathogenic"
 or "lower means pathogenic"), so 0.5 is chance and 1.0 is perfect separation.
@@ -17,7 +20,7 @@ or "lower means pathogenic"), so 0.5 is chance and 1.0 is perfect separation.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -40,6 +43,7 @@ class Feature:
 
 
 DEFAULT_FEATURES: tuple[Feature, ...] = (
+    Feature("am_pathogenicity", "AlphaMissense pathogenicity"),
     Feature("residue_plddt", "AlphaFold pLDDT at the mutated residue"),
     Feature("splicing", "AlphaGenome |splicing effect|", absolute=True),
     Feature("rna_lfc", "AlphaGenome |expression effect| (RNA-seq gene LFC)", absolute=True),
@@ -201,6 +205,91 @@ def auc_by_group(
         y = sub[label_col].astype(int)
         out[group] = {f.column: roc_auc(oriented(f, sub), y) for f in features}
     return pd.DataFrame.from_dict(out, orient="index")
+
+
+def paired_auc_difference(
+    table: pd.DataFrame,
+    a: Feature,
+    b: Feature,
+    label_col: str = "label",
+    n_boot: int = 2000,
+    level: float = 0.95,
+    seed: int = 0,
+) -> dict[str, float]:
+    """AUC of `a` minus AUC of `b` on the variants that have both, with a paired bootstrap CI."""
+    sa, sb = oriented(a, table), oriented(b, table)
+    keep = sa.notna() & sb.notna()
+    x, z = sa[keep].to_numpy(float), sb[keep].to_numpy(float)
+    y = table.loc[keep, label_col].to_numpy(int)
+    pos, neg = np.flatnonzero(y == 1), np.flatnonzero(y == 0)
+    nan = float("nan")
+    out = {
+        "n": len(y),
+        "auc_a": roc_auc(x, y),
+        "auc_b": roc_auc(z, y),
+        "difference": nan,
+        "ci_low": nan,
+        "ci_high": nan,
+    }
+    if len(pos) == 0 or len(neg) == 0:
+        return out
+    out["difference"] = out["auc_a"] - out["auc_b"]
+    rng = np.random.default_rng(seed)
+    diffs = np.empty(n_boot)
+    for i in range(n_boot):
+        idx = np.r_[rng.choice(pos, len(pos)), rng.choice(neg, len(neg))]
+        diffs[i] = roc_auc(x[idx], y[idx]) - roc_auc(z[idx], y[idx])
+    alpha = (1 - level) / 2
+    out["ci_low"] = float(np.quantile(diffs, alpha))
+    out["ci_high"] = float(np.quantile(diffs, 1 - alpha))
+    return out
+
+
+def held_out_thresholds(
+    scores: pd.Series, labels: pd.Series, groups: pd.Series, quantile: float = 0.95
+) -> pd.Series:
+    """Per variant: the `quantile` of benign scores in every *other* group (e.g. gene)."""
+    cuts = {
+        g: scores[(groups != g) & (labels == 0)].quantile(quantile)
+        for g in groups.dropna().unique()
+    }
+    return groups.map(cuts)
+
+
+def matched_threshold(scores: pd.Series, labels: pd.Series, max_false_positives: int) -> float:
+    """Lowest cut-off `t` for which `score > t` flags at most `max_false_positives` benign."""
+    benign = np.sort(scores[labels == 0].to_numpy(float))[::-1]
+    if max_false_positives >= len(benign):
+        return float("-inf")
+    return float(benign[max_false_positives])
+
+
+def rule_performance(
+    rules: Mapping[str, pd.Series], labels: pd.Series, reference: str | None = None
+) -> pd.DataFrame:
+    """Pathogenic detected and benign flagged by each yes/no rule.
+
+    With `reference`, also how many extra variants of each class a rule flags over it.
+    """
+    y = labels.astype(int)
+    rows = []
+    for name, flag in rules.items():
+        f = flag.astype(bool)
+        tp, fp = int((f & (y == 1)).sum()), int((f & (y == 0)).sum())
+        rows.append(
+            {
+                "rule": name,
+                "pathogenic_detected": tp,
+                "benign_flagged": fp,
+                "sensitivity": tp / max(int((y == 1).sum()), 1),
+                "specificity": 1 - fp / max(int((y == 0).sum()), 1),
+            }
+        )
+    out = pd.DataFrame(rows).set_index("rule")
+    if reference is not None:
+        for col in ("pathogenic_detected", "benign_flagged"):
+            out[f"extra_{col}"] = out[col] - out.loc[reference, col]
+    return out
 
 
 def vcf_clinvar_labels(path) -> pd.DataFrame:
