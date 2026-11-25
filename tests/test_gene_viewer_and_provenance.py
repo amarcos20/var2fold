@@ -53,6 +53,8 @@ def _results(tmp_path):
         gene_symbol="TP53",
         consequence_terms=["missense_variant", "splice_region_variant"],
         clinvar_significance=["pathogenic"],
+        am_pathogenicity=0.986,
+        am_class="likely_pathogenic",
     )
     on = StructureResult(
         entry=entry,
@@ -77,6 +79,7 @@ def test_variant_rows(tmp_path):
     rows = variant_rows(results, results[0].structures[0])
     assert rows[0]["consequence"] == "missense, splice region"
     assert rows[0]["residue"] == 2 and rows[0]["splicing"] == 1.5 and rows[0]["rna_lfc"] == -0.25
+    assert rows[0]["am"] == "0.986 (likely pathogenic)" and rows[1]["am"] is None
     assert rows[1]["residue"] is None  # other AlphaFold fragment: not on this model
     assert rows[2]["rna_lfc"] is None and rows[2]["label"] == "chr17:2:A>G"
 
@@ -94,6 +97,7 @@ def test_render_gene_html_escapes_and_embeds(tmp_path):
     page = render_gene_html(results, title="TP53 <test>", provenance=prov)
     assert "<title>TP53 &lt;test&gt;</title>" in page
     assert "&lt;R2H&gt;" in page and "<R2H>" not in page.split("<script>")[0]
+    assert '<td class="num">0.99</td>' in page
     assert "AF-P04637-F1 v6" in page and "Ensembl release</dt><dd>116" in page
     assert "&lt;b&gt;y&lt;/b&gt;" in page
     assert "Mean pLDDT</dt><dd>69.2" in page

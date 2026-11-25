@@ -108,7 +108,7 @@ _PAGE = """<!doctype html>
         <div class="table-wrap"><table>
           <thead><tr>
             <th>Variant</th><th>Genomic</th><th>Consequence</th>
-            <th class="num">pLDDT</th><th class="num">RNA LFC</th>
+            <th class="num">pLDDT</th><th class="num">AlphaMis.</th><th class="num">RNA LFC</th>
             <th class="num">Splicing</th><th class="num">Access.</th>
           </tr></thead>
           <tbody id="rows">{rows}</tbody>
@@ -199,6 +199,7 @@ _PAGE = """<!doctype html>
       ["Variant", v.label], ["Genomic", v.variant], ["Consequence", v.consequence],
       ["ClinVar", v.clinvar], ["ClinVar review", v.review],
       ["gnomAD AF", v.gnomad === null ? "-" : v.gnomad.toPrecision(3)],
+      ["AlphaMissense", v.am === null ? "-" : v.am],
       ["Residue", v.residue === null ? "not on this model" : v.residue],
       ["pLDDT", v.plddt === null ? "-" : v.plddt.toFixed(1) + " (" + v.band + ")"],
       ["RNA LFC", fmt(v.rna_lfc)], ["Splicing", fmt(v.splicing)],
@@ -266,6 +267,8 @@ def variant_rows(results: Sequence[PipelineResult], structure: StructureResult) 
                 "clinvar": a.clinvar_label if a else None,
                 "review": a.clinvar_review_status if a else None,
                 "gnomad": a.gnomad_af if a else None,
+                "am": a.alphamissense_label if a else None,
+                "am_score": a.am_pathogenicity if a else None,
                 "residue": s.residue if on_model else None,
                 "plddt": s.residue_plddt if on_model else None,
                 "band": s.residue_confidence if on_model else None,
@@ -285,7 +288,7 @@ def variant_rows(results: Sequence[PipelineResult], structure: StructureResult) 
 def _num(x: float | None, digits: int = 3, signed: bool = True) -> str:
     if x is None:
         return "-"
-    return f"{x:+.{digits}f}" if signed else f"{x:.1f}"
+    return f"{x:+.{digits}f}" if signed else f"{x:.{digits}f}"
 
 
 def _provenance_rows(prov: dict[str, Any]) -> str:
@@ -338,7 +341,8 @@ def render_gene_html(
         table += (
             f'<tr{cls}><td><button type="button">{_e(v["label"])}</button></td>'
             f"<td>{_e(v['variant'])}</td><td>{_e(v['consequence'])}</td>"
-            f'<td class="num">{_num(v["plddt"], signed=False)}</td>'
+            f'<td class="num">{_num(v["plddt"], digits=1, signed=False)}</td>'
+            f'<td class="num">{_num(v["am_score"], digits=2, signed=False)}</td>'
             f'<td class="num">{_num(v["rna_lfc"])}</td>'
             f'<td class="num">{_num(v["splicing"])}</td>'
             f'<td class="num">{_num(v["accessibility"])}</td></tr>'

@@ -105,7 +105,8 @@ pd.DataFrame(
     code(
         """table = batch_table(results)
 table.to_csv(OUT / f"{gene}_clinvar_{consequence}_summary.csv", index=False)
-cols = ["vcf_id", "variant", "consequence", "protein_change", "gnomad_af", "residue_plddt",
+cols = ["vcf_id", "variant", "consequence", "protein_change", "gnomad_af", "am_pathogenicity",
+        "residue_plddt",
         "rna_lfc", "splicing", "accessibility", "warnings"]
 table[[c for c in cols if c in table and table[c].notna().any()]]"""
     ),

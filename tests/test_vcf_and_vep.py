@@ -3,7 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from var2fold.gene_mapping import parse_clinvar, parse_vep_record, vep_input_line
+from var2fold.gene_mapping import (
+    VEP_OPTIONS,
+    parse_alphamissense,
+    parse_clinvar,
+    parse_vep_record,
+    vep_input_line,
+)
 from var2fold.models import (
     GenomicInterval,
     GenomicVariant,
@@ -105,6 +111,31 @@ def test_parse_vep_record_prefers_canonical_swissprot():
     )
 
 
+def test_alphamissense_comes_from_the_chosen_transcript():
+    assert VEP_OPTIONS["AlphaMissense"] == 1
+    other = {"alphamissense": {"am_pathogenicity": 0.1, "am_class": "likely_benign"}}
+    chosen = {
+        "canonical": 1,
+        "swissprot": ["P04637.250"],
+        "protein_start": 175,
+        "alphamissense": {"am_pathogenicity": 0.9857, "am_class": "likely_pathogenic"},
+    }
+    a = parse_vep_record({"transcript_consequences": [other, chosen]}, "T")
+    assert (a.am_pathogenicity, a.am_class) == (0.9857, "likely_pathogenic")
+    assert a.alphamissense_label == "0.986 (likely pathogenic)"
+    # A score on another transcript is not borrowed for a non-missense consequence.
+    b = parse_vep_record({"transcript_consequences": [other, {"canonical": 1}]}, "T")
+    assert b.am_pathogenicity is None and b.alphamissense_label is None
+
+
+@pytest.mark.parametrize("value", [None, [], {}, {"am_pathogenicity": None}, {"am_class": "x"}])
+def test_parse_alphamissense_tolerates_missing_values(value):
+    assert parse_alphamissense({"alphamissense": value}) == {
+        "am_pathogenicity": None,
+        "am_class": None,
+    }
+
+
 def test_batch_table_one_row_per_variant_and_condition():
     def scores(label: str, lfc: float) -> VariantScores:
         from var2fold.alphagenome_client import summarize_scores
@@ -139,6 +170,8 @@ def test_batch_table_one_row_per_variant_and_condition():
             amino_acids="R/H",
             protein_position=175,
             clinvar_significance=["pathogenic"],
+            am_pathogenicity=0.986,
+            am_class="likely_pathogenic",
         ),
         variant_scores=[scores("colon", -0.1), scores("liver", 0.2)],
     )
@@ -151,6 +184,7 @@ def test_batch_table_one_row_per_variant_and_condition():
         "R/H@175",
         "pathogenic (submissions)",
     )
+    assert (first.am_pathogenicity, first.am_class) == (0.986, "likely_pathogenic")
     assert list(table.condition[:2]) == ["colon", "liver"]
     assert list(table.rna_lfc[:2]) == [-0.1, 0.2] and table.splicing[0] == 0.3
     assert table.iloc[2].warnings == "failed: boom"

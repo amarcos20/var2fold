@@ -37,6 +37,10 @@ ATTRIBUTION = {
         "Structures from the AlphaFold Protein Structure Database (EMBL-EBI), CC-BY-4.0. "
         "Jumper et al., Nature 2021; Varadi et al., Nucleic Acids Res. 2024."
     ),
+    "AlphaMissense": (
+        "Missense pathogenicity scores from AlphaMissense (Google DeepMind), read through "
+        "Ensembl VEP, CC-BY-4.0. Cheng et al., Science 381, eadg7492 (2023)."
+    ),
     "ClinVar": "Variant classifications from ClinVar (NCBI). Landrum et al., Nucleic Acids Res.",
     "Ensembl": "Annotation from Ensembl VEP and REST. Martin et al., Nucleic Acids Res. 2023.",
     "UniProt": "Protein domains from UniProtKB, CC-BY-4.0.",

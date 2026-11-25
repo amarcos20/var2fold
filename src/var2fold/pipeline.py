@@ -334,6 +334,8 @@ def batch_table(results: Sequence[PipelineResult]) -> pd.DataFrame:
             "clinvar_review": a.clinvar_review_status,
             "clinvar_somatic": a.clinvar_somatic,
             "gnomad_af": a.gnomad_af,
+            "am_pathogenicity": a.am_pathogenicity,
+            "am_class": a.am_class,
             "alphafold_entry": s.entry.entry_id if s else None,
             "residue_plddt": s.residue_plddt if s else None,
             "warnings": "; ".join(r.warnings) or None,
@@ -388,6 +390,15 @@ def batch_findings(table: pd.DataFrame, label_col: str = "vcf_id") -> list[str]:
         )
     else:
         out.append("No AlphaFold structure covered these variants.")
+
+    if "am_pathogenicity" in per_variant and per_variant["am_pathogenicity"].notna().any():
+        scored = per_variant.dropna(subset=["am_pathogenicity"])
+        classes = scored["am_class"].fillna("unclassified").str.replace("_", " ")
+        counts = ", ".join(f"{n} {name}" for name, n in classes.value_counts().items())
+        out.append(
+            f"AlphaMissense ({len(scored)} missense variant(s) scored): {counts}; "
+            f"median {scored['am_pathogenicity'].median():.2f}."
+        )
 
     for col, name in EFFECT_COLUMNS.items():
         if col not in table or table[col].dropna().empty:
@@ -478,6 +489,8 @@ def print_summary(result: PipelineResult) -> None:
                 print(f"  somatic:   {a.clinvar_somatic}")
         if a.gnomad_af is not None:
             print(f"gnomAD AF:   {a.gnomad_af:.3g}")
+        if a.alphamissense_label:
+            print(f"AlphaMiss.:  {a.alphamissense_label}")
     if result.genes_in_region:
         print(f"Genes:       {', '.join(result.genes_in_region)}")
     fmt = {"float_format": lambda v: f"{v:+.4f}"}

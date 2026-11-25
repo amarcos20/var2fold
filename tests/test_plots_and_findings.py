@@ -98,6 +98,18 @@ def test_batch_findings_describes_data():
     assert batch_findings(pd.DataFrame()) == ["No variants were analysed."]
 
 
+def test_batch_findings_counts_alphamissense_classes():
+    table = _table().assign(
+        am_pathogenicity=[0.9, 0.8, 0.1, None],
+        am_class=["likely_pathogenic", "likely_pathogenic", "likely_benign", None],
+    )
+    line = next(x for x in batch_findings(table) if x.startswith("AlphaMissense"))
+    assert line == (
+        "AlphaMissense (3 missense variant(s) scored): 2 likely pathogenic, 1 likely benign; "
+        "median 0.80."
+    )
+
+
 def test_figures_render():
     pytest.importorskip("matplotlib")
     import matplotlib

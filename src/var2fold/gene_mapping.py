@@ -1,7 +1,8 @@
 """Map genomic coordinates to genes and UniProt accessions.
 
 * Variants -> Ensembl VEP REST (gene, consequence, protein position, UniProt,
-  plus ClinVar significance, rsID and gnomAD frequency from co-located variants)
+  plus AlphaMissense, and ClinVar significance, rsID and gnomAD frequency from
+  co-located variants)
 * Regions  -> Ensembl overlap REST (protein-coding genes) -> UniProt REST search
 """
 
@@ -27,7 +28,7 @@ ENSEMBL_REST = "https://rest.ensembl.org"
 UNIPROT_REST = "https://rest.uniprot.org"
 MAX_OVERLAP_BP = 5_000_000  # Ensembl overlap endpoint limit
 VEP_BATCH_SIZE = 200  # Ensembl VEP POST limit
-VEP_OPTIONS = {"uniprot": 1, "canonical": 1}
+VEP_OPTIONS = {"uniprot": 1, "canonical": 1, "AlphaMissense": 1}
 # UniProt feature types that describe domain architecture (Region is filtered further).
 DOMAIN_FEATURE_TYPES = ("Domain", "DNA binding", "Zinc finger", "Region")
 _REGION_NOISE = ("interaction", "required for", "disordered", "necessary for")
@@ -207,6 +208,17 @@ def parse_clinvar(colocated: list[dict[str, Any]], alt: str) -> dict[str, Any]:
     }
 
 
+def parse_alphamissense(transcript: dict[str, Any]) -> dict[str, Any]:
+    """AlphaMissense score and class of one VEP transcript consequence (None if not missense).
+
+    Read from the same transcript as the consequence and residue, so the three always agree.
+    """
+    am = transcript.get("alphamissense")
+    if not isinstance(am, dict) or not isinstance(am.get("am_pathogenicity"), int | float):
+        return {"am_pathogenicity": None, "am_class": None}
+    return {"am_pathogenicity": float(am["am_pathogenicity"]), "am_class": am.get("am_class")}
+
+
 def parse_vep_record(record: dict[str, Any], alt: str) -> VariantAnnotation:
     """Turn one VEP JSON record into a `VariantAnnotation`."""
     clinvar = parse_clinvar(record.get("colocated_variants") or [], _vep_alt(record, alt))
@@ -226,5 +238,6 @@ def parse_vep_record(record: dict[str, Any], alt: str) -> VariantAnnotation:
         protein_position=best.get("protein_start"),
         amino_acids=best.get("amino_acids"),
         uniprot_accessions=list(dict.fromkeys(accessions)),
+        **parse_alphamissense(best),
         **clinvar,
     )

@@ -207,6 +207,8 @@ def _variant_panel(result: PipelineResult) -> str:
         rows.append(("ClinVar somatic", a.clinvar_somatic))
     if a.gnomad_af is not None:
         rows.append(("gnomAD AF", f"{a.gnomad_af:.3g}"))
+    if a.alphamissense_label:
+        rows.append(("AlphaMissense", a.alphamissense_label))
     body = "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>" for k, v in rows)
     return f'<div class="panel"><h2>Variant</h2><dl>{body}</dl></div>'
 

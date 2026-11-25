@@ -171,6 +171,12 @@ class VariantAnnotation(_Base):
     clinvar_review_status: str | None = None
     clinvar_accession: str | None = Field(default=None, description="VCV of this exact allele")
     gnomad_af: float | None = Field(default=None, description="Max gnomAD genome/exome AF")
+    am_pathogenicity: float | None = Field(
+        default=None, description="AlphaMissense score (0-1) on the chosen transcript"
+    )
+    am_class: str | None = Field(
+        default=None, description="AlphaMissense class: likely_benign/ambiguous/likely_pathogenic"
+    )
 
     @property
     def primary_uniprot(self) -> str | None:
@@ -189,6 +195,14 @@ class VariantAnnotation(_Base):
             terms = ", ".join(s.replace("_", " ") for s in self.clinvar_significance)
             return f"{terms} (submissions)"
         return None
+
+    @property
+    def alphamissense_label(self) -> str | None:
+        """'0.986 (likely pathogenic)', or None when the variant has no score."""
+        if self.am_pathogenicity is None:
+            return None
+        cls = f" ({self.am_class.replace('_', ' ')})" if self.am_class else ""
+        return f"{self.am_pathogenicity:.3f}{cls}"
 
 
 # --------------------------------------------------------------------------- AlphaGenome
