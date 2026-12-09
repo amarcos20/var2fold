@@ -132,3 +132,16 @@ def test_ensembl_release_is_best_effort():
     assert ensembl_release(down) is None
     odd = FakeSession().add("/info/software", FakeResponse(payload={}))
     assert ensembl_release(odd) is None
+
+
+def test_provenance_records_container_and_key_packages(tmp_path, monkeypatch):
+    monkeypatch.delenv("APPTAINER_NAME", raising=False)
+    monkeypatch.delenv("SINGULARITY_NAME", raising=False)
+    session = FakeSession().add("/info/software", FakeResponse(payload={"release": 116}))
+    outside = collect_provenance(_results(tmp_path), session=session, commit="abc1234")
+    assert outside["software"]["container"] is None
+    assert outside["software"]["packages"]["pandas"]  # installed: a version string
+
+    monkeypatch.setenv("APPTAINER_NAME", "/scratch/images/var2fold.sif")
+    inside = collect_provenance(_results(tmp_path), session=session, commit="abc1234")
+    assert inside["software"]["container"] == "var2fold.sif"

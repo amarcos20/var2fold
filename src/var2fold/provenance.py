@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import logging
+import os
 import platform
 import subprocess
 from collections.abc import Sequence
@@ -52,6 +53,18 @@ def _package_version(name: str) -> str | None:
         return importlib.metadata.version(name)
     except importlib.metadata.PackageNotFoundError:
         return None
+
+
+# Dependencies whose versions change numbers or parsing; recorded with every run.
+KEY_PACKAGES = ("pandas", "biopython", "requests", "pydantic", "numpy")
+
+
+def container_name() -> str | None:
+    """Apptainer/Singularity image the run happens in, if any."""
+    for var in ("APPTAINER_NAME", "SINGULARITY_NAME"):
+        if os.environ.get(var):
+            return os.path.basename(os.environ[var])
+    return None
 
 
 def git_commit(repo: Path | None = None) -> str | None:
@@ -118,6 +131,8 @@ def collect_provenance(
             "git_commit": commit or git_commit(),
             "python": platform.python_version(),
             "alphagenome_sdk": _package_version("alphagenome"),
+            "packages": {n: _package_version(n) for n in KEY_PACKAGES},
+            "container": container_name(),
         },
         "data_sources": {
             "genome_assembly": "GRCh38",

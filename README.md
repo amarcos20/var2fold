@@ -258,6 +258,17 @@ Every HTTP dependency (Ensembl, UniProt, AlphaFold DB, NCBI E-utilities) is repl
 
 **Releasing:** bump `version` in `pyproject.toml`, commit, then push a matching tag (`git tag v0.1.1 && git push origin v0.1.1`). `.github/workflows/release.yml` builds the package and publishes it to PyPI with trusted publishing (no token in the repository).
 
+## Reproducible environment (Apptainer)
+
+`container/var2fold.def` builds an image with a fixed Python and the runtime dependencies pinned in `container/requirements.lock`:
+
+```bash
+apptainer build var2fold.sif container/var2fold.def
+apptainer run --env-file .env var2fold.sif gene TP53 --out out/
+```
+
+The provenance file of each run records the image name (`software.container`) and the versions of pandas, biopython, requests, pydantic and numpy (`software.packages`), so a result can be tied to the environment that produced it. Regenerate the lock file when dependencies change.
+
 ## Limitations
 
 - Human (GRCh38) only.

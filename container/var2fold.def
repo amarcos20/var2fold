@@ -1,0 +1,34 @@
+Bootstrap: docker
+From: mambaorg/micromamba:2.0.5
+
+%files
+    pyproject.toml /opt/var2fold/pyproject.toml
+    README.md /opt/var2fold/README.md
+    LICENSE /opt/var2fold/LICENSE
+    src /opt/var2fold/src
+    container/requirements.lock /opt/var2fold/requirements.lock
+
+%post
+    # Python fixo e dependências fixadas (container/requirements.lock), depois o pacote.
+    micromamba install -y -n base -c conda-forge python=3.13 pip git
+    micromamba clean -a -y
+    /opt/conda/bin/pip install --no-cache-dir -r /opt/var2fold/requirements.lock
+    /opt/conda/bin/pip install --no-cache-dir --no-deps "/opt/var2fold[alphagenome]" || \
+        /opt/conda/bin/pip install --no-cache-dir --no-deps /opt/var2fold
+
+%environment
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+
+%runscript
+    exec var2fold "$@"
+
+%test
+    var2fold --help > /dev/null
+
+%labels
+    Author amarcos20
+    Description var2fold: variant -> AlphaGenome -> AlphaFold DB
+%help
+    Corre como `apptainer run var2fold.sif gene TP53 --out out/` com ALPHAGENOME_API_KEY no ambiente
+    (por exemplo `--env-file .env`). O ficheiro de proveniência regista o nome da imagem.
