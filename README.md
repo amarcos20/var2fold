@@ -46,6 +46,8 @@ The notebook covers per-gene results and the caveats (circularity, including Alp
 
 ## Architecture
 
+A black-and-white diagram with the reason for every stage is in [`ARCHITECTURE.pdf`](ARCHITECTURE.pdf).
+
 ```mermaid
 flowchart LR
     CLI["CLI<br/>pipeline.py"] --> P[GenomeToStructurePipeline]
@@ -250,7 +252,7 @@ Each page shows the generation date and the versions used (Ensembl release, Alph
 ## Development
 
 ```bash
-pytest --cov=var2fold   # 130 offline tests, ~93% coverage, no network or API key
+pytest --cov=var2fold   # 131 offline tests, ~93% coverage, no network or API key
 ruff check . && ruff format --check .
 ```
 
