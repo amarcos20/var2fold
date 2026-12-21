@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read   # o gitleaks-action lista os commits do PR
 
 jobs:
   gitleaks:
